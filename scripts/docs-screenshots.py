@@ -203,9 +203,9 @@ def fill(placeholder, value, exact=True, pick="first", scroll=None):
 
 
 def hide_keyboard():
-    if "mInputShown=true" in adb("shell", "dumpsys", "input_method"):
-        adb("shell", "input", "keyevent", "111")
-        time.sleep(1.0)
+    """The emulator runs with a hardware keyboard, so no soft keyboard covers the UI.
+    (Sending ESC/BACK would also dismiss the app's bottom sheets, which are Modals.)"""
+    time.sleep(0.3)
 
 
 def back():
@@ -235,16 +235,22 @@ def launch():
 
 
 def relaunch_home():
-    adb("shell", "am", "force-stop", PKG)
-    time.sleep(2)
-    launch()
-    end = time.time() + 40
-    while time.time() < end:
-        tree = nodes()
-        if any(n["desc"] == "Home" and n["cy"] > 0.82 * H for n in tree):
-            time.sleep(3)
-            return
+    for attempt in range(3):
+        adb("shell", "am", "force-stop", PKG)
         time.sleep(2)
+        launch()
+        end = time.time() + 35
+        while time.time() < end:
+            tree = nodes()
+            if any(n["desc"] == "Home" and n["cy"] > 0.82 * H for n in tree):
+                time.sleep(3)
+                return
+            if not alive():
+                time.sleep(2)
+                if not alive():
+                    log("   app not running after launch — retrying")
+                    break
+            time.sleep(2)
     raise StepFail("Home did not appear after relaunch")
 
 
@@ -567,6 +573,9 @@ def s_categories():
     shot("j03-new-category-filled", "New category filled in")
     tap("Create category", scroll="down", wait=0.5)
     shot("j04-category-created", "Category created", settle=0.3)
+    time.sleep(2)
+    tap("Income", pick="first")
+    shot("j05-categories-income", "Income categories — HELB & upkeep, freelance gigs, Sacco interest")
 
 
 @scene("profile")
@@ -600,9 +609,9 @@ def s_settings():
     tap("Cancel", pick="last")
     swipe_content(0.4)
     shot("l05-settings-bottom", "Settings — course unit, tech stack and sign out")
-    tap("Sign out", pick="last", scroll="down")
-    shot("l06-signout-confirm", "Sign out confirmation — data stays on the device")
-    tap("Cancel", pick="last")
+    if tap("Sign out", pick="last", scroll="down", required=False):
+        shot("l06-signout-confirm", "Sign out confirmation — data stays on the device")
+        tap("Cancel", pick="last", required=False)
     scroll_top()
     tap("Change password", scroll="down")
     shot("l07-change-password", "Security — change password with strength rules")
